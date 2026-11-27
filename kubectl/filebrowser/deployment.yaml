@@ -20,6 +20,11 @@ spec:
               value: "0"
             - name: PGID
               value: "0"
+            - name: FILEBROWSER_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: filebrowser-secrets
+                  key: FILEBROWSER_CLIENT_SECRET
           resources:
             requests:
               memory: "256Mi"
@@ -33,7 +38,10 @@ spec:
               subPath: applications/filebrowser
             - mountPath: /folder
               name: nfs
-              subPath: applications/filebrowser/files
+              subPath: applications
+            - mountPath: /home/filebrowser/data/config.yaml
+              name: filebrowser-config
+              subPath: config.yaml
       tolerations:
         - key: "node.kubernetes.io/unreachable"
           operator: "Exists"
@@ -47,6 +55,9 @@ spec:
         - name: nfs
           persistentVolumeClaim:
             claimName: truenas-pvc
+        - name: filebrowser-config
+          configMap:
+            name: filebrowser-config
 ---
 apiVersion: v1
 kind: Service
@@ -62,7 +73,7 @@ spec:
   ports:
     - name: http
       port: 8083
-      targetPort: 8080
+      targetPort: 80
       protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
@@ -85,9 +96,9 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: authentik-server
+            name: filebrowser-service
             port:
-              number: 9000
+              number: 8083
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -105,6 +116,6 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: authentik-server
+            name: filebrowser-service
             port:
-              number: 9000      
+              number: 8083     

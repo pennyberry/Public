@@ -1,0 +1,17 @@
+server:
+  sources:
+    - path: /folder
+      config:
+        defaultEnabled: true
+auth:
+  methods:
+    password:
+      enabled: false
+    oidc:
+      enabled: true
+      clientId: "lEU3zOyW1hJgeYbgUMrrJ5vJUOhyJH2aH4ZWC3cZ"
+      clientSecret: ${FILEBROWSER_CLIENT_SECRET}
+      issuerUrl: "https://authentik.joeberry.org/application/o/filebrowser/"
+      adminGroup: "files access"
+      scopes: "openid email profile groups"
+      userIdentifier: "preferred_username"
