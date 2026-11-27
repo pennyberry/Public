@@ -19,7 +19,7 @@ spec:
           image: chaptarr/chaptarr:latest      
           resources:
             requests:
-              memory: "128Mi"
+              memory: "512Mi"
               cpu: "10m"
             limits:
               memory: "2Gi"
