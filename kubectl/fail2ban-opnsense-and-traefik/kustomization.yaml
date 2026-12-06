@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+
+secretGenerator:
+  - name: fail2ban-opnsense-and-traefik-secrets
+    envs:
+      - env-vars.env
+
+configMapGenerator:
+  - name: kubeconfig
+    files:
+      - kubeconfig.yaml
+  - name: failtoban
+    files:
+      - failtoban.sh
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+#ENV VARIABLES YOU CAN USE for env-vars.env
+# KUBECTL_certificate_authority_data
+# KUBECTL_client_certificate_data
+# KUBECTL_client_key_data
+# K3S_HOST=https://your-kubernetes-api-server:6443
+# opnsense_api_host=opnsense.yourdomain.com
+# opnsense_api_key
+# opnsense_api_secret
+# opnsense_default_alias   - the name of your firewall alias in https://opnsense.yourdomain.com/ui/firewall/alias

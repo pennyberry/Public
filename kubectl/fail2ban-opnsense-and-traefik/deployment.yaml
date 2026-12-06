@@ -1,0 +1,46 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fail2ban-opnsense-and-traefik
+  labels:
+    app: fail2ban-opnsense-and-traefik
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: fail2ban-opnsense-and-traefik
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: fail2ban-opnsense-and-traefik
+              image: python:alpine
+              imagePullPolicy: Always
+              volumeMounts:
+                - mountPath: /kubeconfig.yaml.template
+                  name: kubeconfig
+                  subPath: kubeconfig.yaml
+                - mountPath: /failtoban.sh
+                  name: failtoban
+                  subPath: failtoban.sh                  
+              envFrom:
+                - secretRef:
+                    name: fail2ban-opnsense-and-traefik-secrets
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  . /failtoban.sh
+          volumes:
+            - name: kubeconfig
+              configMap:
+                name: kubeconfig
+            - name: failtoban
+              configMap:
+                name: failtoban
