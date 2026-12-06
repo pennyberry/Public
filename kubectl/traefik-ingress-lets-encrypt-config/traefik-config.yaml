@@ -8,6 +8,18 @@ spec:
     certificatesResolvers:
       myresolver:
         acme:
-          email: enter-your-email-here@domain.com
-          storage: /data/acme.json
+          email: pennyberry1@gmail.com
+          storage: /data2/acme.json
           tlsChallenge: true
+    experimental:
+      plugins:
+        crowdsec-bouncer-traefik-plugin:
+          moduleName: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
+          version: "v1.5.0-beta1"
+    entrypoints:
+      websecure:
+        http:
+          middlewares: crowdsec-bouncer-traefik-plugin@kubernetescrd
+    accessLog:
+      enabled: true
+      format: json
