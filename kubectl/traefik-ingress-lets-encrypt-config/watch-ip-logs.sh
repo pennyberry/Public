@@ -14,5 +14,6 @@ jq -Rr '
   fromjson?
   | select(.ClientHost != null)
   | select(.RequestHost != "jellyfin.joeberry.org")
+  | select(.ClientHost != "192.168.1.1")
   | "\(.ClientHost)\t\(.RequestHost)\t\(.RequestMethod)\t\(.DownstreamStatus)"
 '
