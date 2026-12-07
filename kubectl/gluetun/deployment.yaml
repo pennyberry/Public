@@ -19,7 +19,7 @@ spec:
             initContainers:
                 - name: gluetun
                   restartPolicy: Always
-                  image: qmcgaw/gluetun:v3
+                  image: qmcgaw/gluetun
                   imagePullPolicy: Always
                   lifecycle:
                     postStart:
@@ -32,12 +32,13 @@ spec:
                   envFrom:
                     - secretRef:
                         name: gluetun-secrets
-                  volumeMounts:
-                      - mountPath: /scripts
-                        name: scripts
             containers:
                 - name: qbittorrent
                   image: qbittorrentofficial/qbittorrent-nox:5.2.4-lt2-1
+                  # Bypass the image entrypoint: as root it runs `chown qbtUser:qbtUser -R /config`
+                  # on every boot = ~10 min of synchronous NFS RPCs over 12k files before qbt starts.
+                  # qBittorrent already runs as root here (PUID=*** so this is behavior-identical, minus the chown.
+                  command: ["/sbin/tini", "-g", "--", "/usr/bin/qbittorrent-nox", "--profile=/config"]                  
                   envFrom:
                     - secretRef:
                         name: gluetun-secrets
@@ -61,9 +62,6 @@ spec:
               - name: nfs
                 persistentVolumeClaim:
                   claimName: truenas-pvc
-              - name: scripts
-                configMap:
-                    name: gluetun-scripts
 ---
 apiVersion: v1
 kind: Service
