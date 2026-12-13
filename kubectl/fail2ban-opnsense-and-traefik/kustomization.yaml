@@ -3,11 +3,14 @@ kind: Kustomization
 
 resources:
   - deployment.yaml
+  - threatfeeds-cronjob.yaml
 
 secretGenerator:
   - name: fail2ban-opnsense-and-traefik-secrets
     envs:
       - env-vars.env
+    literals:
+      - FEED_URLS="https://feodotracker.abuse.ch/downloads/ipblocklist.txt https://threatfox-api.abuse.ch/v2/files/exports/{ABUSE_CH_API_KEY}/recent.csv https://www.spamhaus.org/drop/drop.txt"
 
 configMapGenerator:
   - name: kubeconfig
@@ -16,6 +19,9 @@ configMapGenerator:
   - name: failtoban
     files:
       - failtoban.sh
+  - name: threatfeeds
+    files:
+      - threatfeeds.sh
 
 generatorOptions:
   disableNameSuffixHash: true
@@ -29,3 +35,26 @@ generatorOptions:
 # opnsense_api_key
 # opnsense_api_secret
 # opnsense_default_alias   - the name of your firewall alias in https://opnsense.yourdomain.com/ui/firewall/alias
+# abuse_ch_api_key         - free Auth-Key from https://auth.abuse.ch ; only needed
+#                            if a FEED_URLS entry uses the {ABUSE_CH_API_KEY}
+#                            placeholder (see below). Treat it like a password.
+#
+# threatfeeds cronjob (fail2ban-threatfeeds) additionally uses:
+# opnsense_feed_alias      - REQUIRED. Name of a SECOND alias, type "Network(s)",
+#                            created by you in the OPNsense UI. The job MIRRORS the
+#                            feeds into it (adds new entries, deletes stale ones) -
+#                            never add manual bans to that alias. Reference it in a
+#                            block rule alongside opnsense_default_alias.
+# FEED_URLS                - optional, space-separated feed URLs (default: feodotracker
+#                            ipblocklist.txt). abuse.ch exports work via the
+#                            {ABUSE_CH_API_KEY} placeholder, which threatfeeds.sh
+#                            substitutes from abuse_ch_api_key (key stays out of
+#                            the URL list and out of the job logs), e.g.:
+#                            FEED_URLS="https://feodotracker.abuse.ch/downloads/ipblocklist.txt https://threatfox-api.abuse.ch/v2/files/exports/{ABUSE_CH_API_KEY}/recent.csv"
+#                            (recent.csv only - full.csv.zip is a ZIP, unsupported;
+#                            first ThreatFox sync can exceed 5000 entries, raise
+#                            MAX_SYNC_ENTRIES for the seeding run)
+#                            Spamhaus DROP (no key, coarse netblocks):
+#                            https://www.spamhaus.org/drop/drop.txt
+# MAX_SYNC_ENTRIES         - optional, safety cap on alias size (default 5000)
+# DRY_RUN                  - optional, set "true" to log the diff without touching OPNsense

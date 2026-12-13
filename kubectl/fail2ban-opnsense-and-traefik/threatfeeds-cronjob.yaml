@@ -1,0 +1,43 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fail2ban-threatfeeds
+  labels:
+    app: fail2ban-threatfeeds
+spec:
+  # every 4 hours, offset from the 30-min fail2ban job so the two
+  # never run at the same time (abuse.ch feeds refresh ~hourly at most,
+  # a faster schedule just burns OPNsense API calls)
+  schedule: "20 */4 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: fail2ban-threatfeeds
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: fail2ban-threatfeeds
+              image: python:alpine
+              imagePullPolicy: Always
+              volumeMounts:
+                - mountPath: /threatfeeds.sh
+                  name: threatfeeds
+                  subPath: threatfeeds.sh
+              envFrom:
+                - secretRef:
+                    name: fail2ban-opnsense-and-traefik-secrets
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  . /threatfeeds.sh
+          volumes:
+            - name: threatfeeds
+              configMap:
+                name: threatfeeds
