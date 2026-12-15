@@ -8,6 +8,14 @@ secretGenerator:
   - name: unpackerr-secrets
     envs:
       - env-vars.env
-
+    literals:
+      - PUID=0
+      - PGID=0
+      - TZ=America/New_York
+      - UN_LOG_FILE=/downloads/unpackerr.log
+      - UN_RADARR_0_PATHS_0=/downloads/radarr
+      - UN_SONARR_0_PATHS_0=/downloads/tv-sonarr
+      - UN_SONARR_0_MOVE_BACK=true
+      - UN_RADARR_0_MOVE_BACK=true
 generatorOptions:
   disableNameSuffixHash: true
