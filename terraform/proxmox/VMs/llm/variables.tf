@@ -120,15 +120,9 @@ variable "number_of_vms" {
 }
 
 variable "image_datastore_id" {
-    description = "Datastore used to store the downloaded image before import."
+    description = "Datastore used to store the downloaded image and the cloud-init snippet."
     type        = string
     default     = "iso-storage"
-}
-
-variable "image_node_name" {
-    description = "Node used to download the cloud image (cluster nodes: kiwi, pve2, pve3)."
-    type        = string
-    default     = "kiwi"
 }
 
 variable "domain_dns_name" {
@@ -138,8 +132,9 @@ variable "domain_dns_name" {
 }
 
 variable "hf_model" {
-    description = "Hugging Face GGUF model in llama.cpp -hf shorthand form repo:QUANT, e.g. bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M - terraform prompts for this if not supplied (-var hf_model or TF_VAR_hf_model). The model is downloaded from Hugging Face on first llama-server start. Browse GGUF repos at https://huggingface.co/models?apps=llama.cpp - Q4_K_M is the usual starting point, Q5_K_M/Q6_K if RAM allows. RAM sizing is linked to this choice: total RAM needed is roughly the model file size, plus the KV cache for context_length (Llama 3.1 8B class: ~128 KB per token at f16, so 65536 tokens is ~8 GB), plus ~2 GB overhead - an 8B Q4_K_M at 65536 context needs ~16 GB."
+    description = "Hugging Face GGUF model in llama.cpp -hf shorthand form repo:QUANT, e.g. bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M. Leave EMPTY (the default) to run llama-server in router mode over every GGUF file in models_dir (the NFS share) - drop files there and select them by name in API requests. When set, the model is served as a single model (-hf): it is reused from models_dir if the file is already there, otherwise downloaded into models_dir on first start. Browse GGUF repos at https://huggingface.co/models?apps=llama.cpp - Q4_K_M is the usual starting point; with the 3080 Ti (12 GB VRAM) a Q4_K_M up to ~11 GB offloads fully, larger models partially spill to CPU with gpu_layers=auto."
     type        = string
+    default     = ""
 }
 
 variable "api_port" {
@@ -163,6 +158,86 @@ variable "server_extra_args" {
     description = "Extra flags appended to the llama-server command, e.g. \"--parallel 4 --cache-prompt\". Leave empty for none."
     type        = string
     default     = ""
+}
+
+variable "gpu_pci_id" {
+    description = "Full host PCI address of the GPU to pass through to the VM (RTX 3080 Ti on kiwi: 0000:21:00.0). Passed to the VM through a PCI resource mapping (PVE forbids raw host= hostpci entries for non-root API users). Set to \"\" to build a CPU-only VM with no passthrough. The node must have IOMMU enabled (intel_iommu=on / amd_iommu=on on the kernel cmdline) and nothing on the host may be using the card."
+    type        = string
+    default     = "0000:21:00.0"
+}
+
+variable "gpu_mapping_name" {
+    description = "Name of the PVE PCI resource mapping the VM's hostpci refers to (Datacenter -> Resources -> Mappings -> PCI)."
+    type        = string
+    default     = "llm-gpu"
+}
+
+variable "manage_gpu_mapping" {
+    description = "true: terraform creates the PCI resource mapping (name = gpu_mapping_name, device = gpu_pci_id on proxmox_node_name; needs PVE >= 8.4 and the token's Mapping.Modify). false: reference an existing mapping by gpu_mapping_name instead."
+    type        = bool
+    default     = true
+}
+
+variable "gpu_device_id" {
+    description = "Vendor:product id of the GPU, used as the persistent device id inside the PCI resource mapping (RTX 3080 Ti: 10de:2208 - verify with lspci -nn | grep -i nvidia on the node). Only read when manage_gpu_mapping = true."
+    type        = string
+    default     = "10de:2208"
+
+    validation {
+        condition     = can(regex("^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$", var.gpu_device_id))
+        error_message = "gpu_device_id must be a vendor:product PCI id like 10de:2208."
+    }
+}
+
+variable "gpu_iommu_group" {
+    description = "IOMMU group number of the GPU on the node - REQUIRED in the mapping entry (qmstart fails with \"missing expected property 'iommugroup'\" without it). Your 3080 Ti on numbah2: 40 (find any card's group with: find /sys/kernel/iommu_groups -name '0000:21:00.0')."
+    type        = number
+    default     = 40
+}
+
+variable "gpu_subsystem_id" {
+    description = "Board vendor:subsystem id recorded in the mapping entry (your card: 1458:4088 = Gigabyte; from lspci -nn, the second [....] pair). Only read when manage_gpu_mapping = true."
+    type        = string
+    default     = "1458:4088"
+
+    validation {
+        condition     = can(regex("^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$", var.gpu_subsystem_id))
+        error_message = "gpu_subsystem_id must be a vendor:subsystem PCI id like 1458:4088."
+    }
+}
+
+variable "gpu_layers" {
+    description = "Value for llama-server -ngl: how many transformer layers to store in GPU VRAM. \"auto\" (default) packs as many as fit in the 3080 Ti's 12 GB and runs the rest on CPU; a number pins the count; \"all\" forces every layer onto the GPU (fails to start if the model does not fit); \"0\" is CPU-only."
+    type        = string
+    default     = "auto"
+
+    validation {
+        condition     = can(tonumber(var.gpu_layers)) || contains(["auto", "all"], var.gpu_layers)
+        error_message = "gpu_layers must be a number, \"auto\", or \"all\"."
+    }
+}
+
+variable "nfs_server" {
+    description = "IP of the NFS (ZFS) server hosting the model files (same server connect-to-nfs.sh uses)."
+    type        = string
+    default     = "192.168.1.213"
+}
+
+variable "nfs_export_path" {
+    description = "NFS export path on the server, also used as the in-VM mount point (same mount as local_machine_config_scripts/Linux/connect-to-nfs.sh)."
+    type        = string
+    default     = "/mnt/zfs/nfs"
+}
+
+variable "models_dir" {
+    description = "Directory inside the NFS mount that holds the GGUF model files (hosted share: applications/llms/models). llama-server serves models from here: router mode scans it, -hf reuses/downloads files into it. Must live under nfs_export_path since only the export root is mounted in the VM."
+    type        = string
+    default     = "/mnt/zfs/nfs/applications/llms/models"
+
+    validation {
+        condition     = length(var.models_dir) > length(var.nfs_export_path) && substr(var.models_dir, 0, length(var.nfs_export_path) + 1) == "${var.nfs_export_path}/"
+        error_message = "models_dir must be a subdirectory of the NFS mount (nfs_export_path) - only that path is mounted from the server."
+    }
 }
 
 # Note: Provider credentials (SSH_PASSWORD, PROXMOX_VE_ENDPOINT, and PROXMOX_VE_API_TOKEN) are expected to be supplied
