@@ -80,8 +80,10 @@ geforce-sriov setup --dry-run --bundle $BUNDLE
 #    --vfs 4             your VF count; the aperture patch below sizes everything from this
 #    --dc-unlocks off    stay on the conservative unlocked feature set
 #    --mechanisms ...=vfcount   tells the PCI helper to intercept the standard SR-IOV cap
+#    --host-cuda on      host CUDA/NVENC userland plus nvidia-uvm, needed for
+#                        containers (STEP 8) and host-side CUDA next to the vGPU VMs
 geforce-sriov setup --yes --vf-bar1 off --p2p off --vfs $VFS --dc-unlocks off \
-  --mechanisms $PF=vfcount --gpu $PF --bundle $BUNDLE --accept-nvidia-license
+  --mechanisms $PF=vfcount --host-cuda on --gpu $PF --bundle $BUNDLE --accept-nvidia-license
 
 # explicitly pick the vGPU type so activate-finish writes current_vgpu_type on each VF
 # (manual sysfs writes fail with EINVAL outside the tool's own flow - let the tool do it)
