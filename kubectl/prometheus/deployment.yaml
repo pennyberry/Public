@@ -26,9 +26,9 @@ spec:
             - mountPath: /etc/prometheus/prometheus.yml
               name: nfs
               subPath: applications/prometheus/volumes/prometheus.yml
-            - mountPath: /prometheus
-              name: nfs
-              subPath: applications/prometheus/volumes/prometheus
+            # - mountPath: /prometheus
+            #   name: nfs
+            #   subPath: applications/prometheus/volumes/prometheus
       tolerations:
         - key: "node.kubernetes.io/unreachable"
           operator: "Exists"

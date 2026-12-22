@@ -3,6 +3,9 @@
 vmID=106
 qm stop $vmID
 geforce-sriov vm attach $vmID
+#if you want to attach a specific GPU type, you can use the -type option. check available types with: 
+# geforce-sriov vm types
+# geforce-sriov vm attach -type 528 $vmID
 qm start $vmID
 
 #on the VM:
