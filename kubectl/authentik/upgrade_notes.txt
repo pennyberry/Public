@@ -1,0 +1,39 @@
+Upgrading Authentik:
+-validate postgres version is OK.
+-validate authentik versions - https://next.goauthentik.io/releases
+- check current version
+- find the next nearest version
+- replace the version on deployment.yaml for both
+-- authentik-worker
+-- authentik-server
+- kubectl apply -k .
+
+Upgrading Postgresql:
+- validate supported postgresql versions by authentik - https://docs.goauthentik.io/install-config/configuration/#postgresql-settings
+- check cron job for where backups are stored
+- copy backup locally (backups can self delete after some time. this is a good just in case - not needed if all goes well) 
+- create a new longhorn pvc  Public\kubectl\longhorn\pvc-longhorn.yaml
+- kubectl apply -f .\pvc-longhorn.yaml
+- clone the postgres deployment and create postgres2 with updated version (the section starting with: 
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql
+  
+  )
+
+-- make sure you update the cloned postgres app to point to the new longhorn PVC
+--make sure you un-comment the backup directory
+- kubectl apply -k .
+- enter the new postgres container via kubectl
+- psql -U authentik -d authentik < /backup/<path to the backup.dump>
+-exit the postgres container
+-kubectl delete -k . 
+- remove the old postgres deployment from the yaml
+- kubectl apply -k .
+- validate the application end-to-end
+
+-delete volume in longhorn UI
+-delete old pvc in Public\kubectl\longhorn\pvc-longhorn.yaml
+- kubectl apply -f .\pvc-longhorn.yaml
