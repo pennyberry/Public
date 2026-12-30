@@ -23,9 +23,12 @@ spec:
             - secretRef:
                 name: authentik-secrets
           volumeMounts:
-            - name: nfs
+            - name: longhorn-authentik
               mountPath: /var/lib/postgresql/data
-              subPath: applications/authentik/volumes/pgdatabase             
+              subPath: postgres          
+            # - name: nfs  # used for restoring backups (during upgrades or moving the database) - not for doing the backup - the cron job below does this from its own container
+            #   mountPath: /backup
+            #   subPath: applications/postgresql-backups/pgdump
           resources:
             requests:
               memory: "256Mi"
@@ -33,11 +36,14 @@ spec:
             limits:
               memory: "1024Mi"
               cpu: "900m"
-          # command: ["sleep", "infinity"]
+          # command: ["sleep", "infinity"] # used to prevent the db from starting
       volumes:
-        - name: nfs
+        # - name: nfs # used for restoring backups
+        #   persistentVolumeClaim:
+        #     claimName: truenas-pvc
+        - name: longhorn-authentik
           persistentVolumeClaim:
-            claimName: truenas-pvc
+            claimName: longhorn-pvc-authentik      
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -112,7 +118,7 @@ spec:
     spec:
       containers:
         - name: authentik-server
-          image: ghcr.io/goauthentik/server:2026.2
+          image: ghcr.io/goauthentik/server:2026.11
           args:
             - server
           envFrom:
@@ -165,7 +171,7 @@ spec:
     spec:
       containers:
         - name: authentik-worker
-          image: ghcr.io/goauthentik/server:2026.2
+          image: ghcr.io/goauthentik/server:2026.11
           args:
             - worker
           env:

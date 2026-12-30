@@ -34,7 +34,7 @@ spec:
                         name: gluetun-secrets
             containers:
                 - name: qbittorrent
-                  image: qbittorrentofficial/qbittorrent-nox:5.2.4-lt2-1
+                  image: qbittorrentofficial/qbittorrent-nox
                   # Bypass the image entrypoint: as root it runs `chown qbtUser:qbtUser -R /config`
                   # on every boot = ~10 min of synchronous NFS RPCs over 12k files before qbt starts.
                   # qBittorrent already runs as root here (PUID=*** so this is behavior-identical, minus the chown.
